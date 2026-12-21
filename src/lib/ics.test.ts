@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildVacationIcs, escapeIcsText, foldIcsLine } from './ics';
+import { buildVacationIcs, escapeIcsText, foldIcsLine, groupVacationBlocks } from './ics';
 
 const generatedAt = new Date(Date.UTC(2026, 11, 20, 13, 45, 30));
+
+function countEvents(ics: string): number {
+  return (ics.match(/BEGIN:VEVENT/g) ?? []).length;
+}
 
 describe('ICS-Export', () => {
   it('escaped Sonderzeichen nach RFC 5545', () => {
@@ -20,11 +24,53 @@ describe('ICS-Export', () => {
     expect(folded.replaceAll('\r\n ', '')).toBe(line);
   });
 
-  it('erzeugt einen gültigen Kalender mit ganztägigen Terminen', () => {
+  it('gruppiert nur direkt aufeinanderfolgende Kalendertage zu Blöcken', () => {
+    expect(groupVacationBlocks([])).toEqual([]);
+    expect(groupVacationBlocks(['2026-05-04'])).toEqual([{ start: '2026-05-04', end: '2026-05-04' }]);
+    expect(
+      groupVacationBlocks(['2026-05-06', '2026-05-04', '2026-05-05', '2026-05-04']),
+    ).toEqual([{ start: '2026-05-04', end: '2026-05-06' }]);
+
+    // Freitag + Montag sind keine direkt aufeinanderfolgenden Kalendertage.
+    expect(groupVacationBlocks(['2026-05-08', '2026-05-11'])).toEqual([
+      { start: '2026-05-08', end: '2026-05-08' },
+      { start: '2026-05-11', end: '2026-05-11' },
+    ]);
+
+    // Lücke durch Feiertag oder nicht markierten Arbeitstag trennt Blöcke.
+    expect(groupVacationBlocks(['2026-05-04', '2026-05-06'])).toEqual([
+      { start: '2026-05-04', end: '2026-05-04' },
+      { start: '2026-05-06', end: '2026-05-06' },
+    ]);
+
+    expect(
+      groupVacationBlocks([
+        '2028-02-28',
+        '2028-02-29',
+        '2028-03-01',
+        '2028-03-03',
+        '2028-12-31',
+        '2029-01-01',
+      ]),
+    ).toEqual([
+      { start: '2028-02-28', end: '2028-03-01' },
+      { start: '2028-03-03', end: '2028-03-03' },
+      { start: '2028-12-31', end: '2029-01-01' },
+    ]);
+  });
+
+  it('erzeugt pro zusammenhängendem Urlaubsblock einen mehrtägigen Ganztags-Termin', () => {
     const ics = buildVacationIcs({
       year: 2026,
       stateName: 'Baden-Württemberg, Süd',
-      vacationDates: ['2026-05-04', '2026-05-04', '2026-05-06'],
+      vacationDates: [
+        '2026-05-08',
+        '2026-05-06',
+        '2026-05-04',
+        '2026-05-05',
+        '2026-05-04',
+        '2026-05-11',
+      ],
       generatedAt,
     });
 
@@ -34,32 +80,63 @@ describe('ICS-Export', () => {
     expect(ics).toContain('PRODID:-//Jahresurlaub Planer//DE\r\n');
     expect(ics).toContain('CALSCALE:GREGORIAN\r\n');
     expect(ics).toContain('END:VCALENDAR\r\n');
-    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(countEvents(ics)).toBe(3);
 
-    // Sortierung und vollständige Termine
-    expect(ics.indexOf('DTSTART;VALUE=DATE:20260504')).toBeLessThan(
-      ics.indexOf('DTSTART;VALUE=DATE:20260506'),
-    );
-    expect(ics).toContain('UID:urlaub-2026-20260504@jahresurlaub-planer.local\r\n');
-    expect(ics).toContain('DTSTAMP:20261220T134530Z\r\n');
-    expect(ics).toContain('DTSTART;VALUE=DATE:20260504\r\nDTEND;VALUE=DATE:20260505\r\n');
-    expect(ics).toContain('DTSTART;VALUE=DATE:20260506\r\nDTEND;VALUE=DATE:20260507\r\n');
-    expect(ics).toContain('SUMMARY:Urlaub\r\n');
+    // Block 1: Mo 04.05. – Mi 06.05. → DTEND ist der exklusive Folgetag (Do 07.05.).
     expect(ics).toContain(
-      'DESCRIPTION:Jahresurlaub 2026 – Baden-Württemberg\\, Süd\r\n',
+      'UID:urlaub-2026-20260504@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260504\r\nDTEND;VALUE=DATE:20260507\r\nSUMMARY:Urlaub\r\n',
     );
+    // Freitag und Montag bleiben getrennte eintägige Termine.
+    expect(ics).toContain(
+      'UID:urlaub-2026-20260508@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260508\r\nDTEND;VALUE=DATE:20260509\r\n',
+    );
+    expect(ics).toContain(
+      'UID:urlaub-2026-20260511@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260511\r\nDTEND;VALUE=DATE:20260512\r\n',
+    );
+
+    // Reihenfolge nach Startdatum; keine Einzeltermine für die Folgetage des Blocks.
+    expect(ics.indexOf('DTSTART;VALUE=DATE:20260504')).toBeLessThan(
+      ics.indexOf('DTSTART;VALUE=DATE:20260508'),
+    );
+    expect(ics.indexOf('DTSTART;VALUE=DATE:20260508')).toBeLessThan(
+      ics.indexOf('DTSTART;VALUE=DATE:20260511'),
+    );
+    expect(countEvents(ics)).toBe(3);
+    expect(ics).not.toContain('DTSTART;VALUE=DATE:20260505');
+    expect(ics).not.toContain('DTSTART;VALUE=DATE:20260506');
+
+    expect(ics).toContain('SUMMARY:Urlaub\r\n');
+    expect(ics).toContain('DESCRIPTION:Jahresurlaub 2026 – Baden-Württemberg\\, Süd\r\n');
     expect(ics).toContain('TRANSP:OPAQUE\r\n');
   });
 
-  it('berechnet das Terminende über Monats-, Jahres- und Schaltjahresgrenzen', () => {
-    const ics = buildVacationIcs({
+  it('berechnet Blockenden über Monats-, Jahres- und Schaltjahresgrenzen', () => {
+    const leap = buildVacationIcs({
       year: 2028,
       stateName: 'Bayern',
-      vacationDates: ['2028-02-28', '2028-12-31'],
+      vacationDates: ['2028-02-28', '2028-02-29', '2028-03-01'],
       generatedAt,
     });
-    expect(ics).toContain('DTSTART;VALUE=DATE:20280228\r\nDTEND;VALUE=DATE:20280229\r\n');
-    expect(ics).toContain('DTSTART;VALUE=DATE:20281231\r\nDTEND;VALUE=DATE:20290101\r\n');
+    expect(countEvents(leap)).toBe(1);
+    expect(leap).toContain('DTSTART;VALUE=DATE:20280228\r\nDTEND;VALUE=DATE:20280302\r\n');
+
+    const newYear = buildVacationIcs({
+      year: 2026,
+      stateName: 'Bayern',
+      vacationDates: ['2026-12-30', '2026-12-31'],
+      generatedAt,
+    });
+    expect(countEvents(newYear)).toBe(1);
+    expect(newYear).toContain('DTSTART;VALUE=DATE:20261230\r\nDTEND;VALUE=DATE:20270101\r\n');
+
+    const crossYear = buildVacationIcs({
+      year: 2026,
+      stateName: 'Bayern',
+      vacationDates: ['2026-12-31', '2027-01-01'],
+      generatedAt,
+    });
+    expect(countEvents(crossYear)).toBe(1);
+    expect(crossYear).toContain('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270102\r\n');
   });
 
   it('nennt Hauptbundesland und Ferien-Bundesländer in der Terminbeschreibung', () => {
@@ -67,9 +144,10 @@ describe('ICS-Export', () => {
       year: 2026,
       stateName: 'Nordrhein-Westfalen',
       schoolStateNames: ['Nordrhein-Westfalen', 'Bayern'],
-      vacationDates: ['2026-05-04'],
+      vacationDates: ['2026-05-04', '2026-05-05'],
       generatedAt,
     });
+    expect(countEvents(ics)).toBe(1);
     const unfolded = ics.replaceAll('\r\n ', '');
     expect(unfolded).toContain(
       'DESCRIPTION:Jahresurlaub 2026 – Feiertage: Nordrhein-Westfalen\\; Schulferien: Nordrhein-Westfalen\\, Bayern\r\n',

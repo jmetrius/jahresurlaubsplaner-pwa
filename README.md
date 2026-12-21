@@ -44,7 +44,7 @@ npm run preview
 - Übersicht mit Anspruch, verplanten und verbleibenden Tagen; Überschreitung wird rot angezeigt
 - Feiertage des Hauptbundeslands und Schulferien aller Ferienländer werden mit Namen unter jedem Monat aufgeführt
 - Planung wird lokal im Browser gespeichert (`localStorage`)
-- **ICS-Export:** markierte Urlaubstage als ganztägige Termine für Outlook, Google Kalender, Apple Kalender
+- **ICS-Export:** direkt aufeinanderfolgende Urlaubstage werden als ein mehrtägiger ganztägiger Termin exportiert (für Outlook, Google Kalender, Apple Kalender); Freitag + Montag oder Tage mit Feiertag dazwischen bleiben getrennte Termine
 - **PDF/Drucken:** druckfertige A4-Quer-Ansicht über den Browser-Druckdialog („Als PDF speichern“)
 - **Automatische Aktualisierung:** Feiertage des Hauptbundeslands und Schulferien der Ferienländer werden bei jedem Programmstart im Hintergrund über die OpenHolidays API abgerufen
 - **PWA:** installierbar mit Homescreen-Icon, startet im Standalone-Modus und läuft nach dem ersten Laden offline

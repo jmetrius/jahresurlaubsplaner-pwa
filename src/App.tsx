@@ -14,7 +14,7 @@ import {
   getPlanningYears,
   getPublicHolidaysForYear,
 } from './lib/holidays';
-import { buildVacationIcs } from './lib/ics';
+import { buildVacationIcs, groupVacationBlocks } from './lib/ics';
 import { DEFAULT_ENTITLEMENT, getBrowserStorage, loadState, saveState } from './lib/storage';
 import {
   buildYearCalendar,
@@ -208,6 +208,7 @@ export default function App() {
     if (!primaryIndex || selectedWorkingDays.length === 0) {
       return;
     }
+    const blocks = groupVacationBlocks(selectedWorkingDays);
     const ics = buildVacationIcs({
       year,
       stateName: primaryIndex.stateName,
@@ -225,9 +226,11 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
     setNotice({
       kind: 'info',
-      text: `ICS-Datei mit ${selectedWorkingDays.length} ${
+      text: `ICS-Datei mit ${
+        blocks.length === 1 ? '1 Termin' : `${blocks.length} Terminen`
+      } (${selectedWorkingDays.length} ${
         selectedWorkingDays.length === 1 ? 'Urlaubstag' : 'Urlaubstagen'
-      } exportiert.`,
+      }) exportiert.`,
     });
   }
 

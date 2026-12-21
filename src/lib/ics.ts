@@ -10,6 +10,31 @@ export interface VacationIcsOptions {
   generatedAt?: Date;
 }
 
+/** Ein zusammenhängender Urlaubsblock aus direkt aufeinanderfolgenden Kalendertagen. */
+export interface VacationBlock {
+  start: string;
+  end: string;
+}
+
+/**
+ * Gruppiert sortierte Urlaubstage zu Blöcken direkt aufeinanderfolgender Kalendertage.
+ * Wochenenden oder Feiertage zwischen markierten Tagen trennen die Blöcke.
+ */
+export function groupVacationBlocks(dates: readonly string[]): VacationBlock[] {
+  const sorted = [...new Set(dates)].sort();
+  const blocks: VacationBlock[] = [];
+
+  for (const iso of sorted) {
+    const current = blocks[blocks.length - 1];
+    if (current && addDays(current.end, 1) === iso) {
+      current.end = iso;
+    } else {
+      blocks.push({ start: iso, end: iso });
+    }
+  }
+  return blocks;
+}
+
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
@@ -70,7 +95,7 @@ export function buildVacationIcs({
   vacationDates,
   generatedAt = new Date(),
 }: VacationIcsOptions): string {
-  const dates = [...new Set(vacationDates)].sort();
+  const blocks = groupVacationBlocks(vacationDates);
   const dtstamp = toIcsUtcTimestamp(generatedAt);
   const description =
     schoolStateNames.length > 0
@@ -87,15 +112,15 @@ export function buildVacationIcs({
     `X-WR-CALDESC:${escapeIcsText('Urlaubstage aus dem Jahresurlaub-Planer')}`,
   ];
 
-  for (const iso of dates) {
-    const endIso = addDays(iso, 1);
-    const uid = `urlaub-${year}-${toIcsDate(iso)}@jahresurlaub-planer.local`;
+  for (const block of blocks) {
+    const endExclusive = addDays(block.end, 1);
+    const uid = `urlaub-${year}-${toIcsDate(block.start)}@jahresurlaub-planer.local`;
     lines.push(
       'BEGIN:VEVENT',
       `UID:${uid}`,
       `DTSTAMP:${dtstamp}`,
-      `DTSTART;VALUE=DATE:${toIcsDate(iso)}`,
-      `DTEND;VALUE=DATE:${toIcsDate(endIso)}`,
+      `DTSTART;VALUE=DATE:${toIcsDate(block.start)}`,
+      `DTEND;VALUE=DATE:${toIcsDate(endExclusive)}`,
       'SUMMARY:Urlaub',
       `DESCRIPTION:${escapeIcsText(description)}`,
       'TRANSP:OPAQUE',
