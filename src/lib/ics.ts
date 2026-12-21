@@ -1,0 +1,109 @@
+import { addDays } from './dates';
+
+export interface VacationIcsOptions {
+  year: number;
+  /** Hauptbundesland (Feiertage). */
+  stateName: string;
+  /** Ferien-Bundesländer; werden in der Terminbeschreibung genannt. */
+  schoolStateNames?: readonly string[];
+  vacationDates: readonly string[];
+  generatedAt?: Date;
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function toIcsDate(iso: string): string {
+  return iso.replaceAll('-', '');
+}
+
+function toIcsUtcTimestamp(date: Date): string {
+  return (
+    `${String(date.getUTCFullYear()).padStart(4, '0')}` +
+    `${pad2(date.getUTCMonth() + 1)}${pad2(date.getUTCDate())}T` +
+    `${pad2(date.getUTCHours())}${pad2(date.getUTCMinutes())}${pad2(date.getUTCSeconds())}Z`
+  );
+}
+
+/** Escaping für TEXT-Werte nach RFC 5545, Abschnitt 3.3.11. */
+export function escapeIcsText(value: string): string {
+  return value
+    .replaceAll('\\', '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replaceAll(';', '\\;')
+    .replaceAll(',', '\\,');
+}
+
+/**
+ * Faltet eine Inhaltszeile nach RFC 5545 (höchstens 75 Oktette pro Zeile,
+ * Fortsetzungszeilen beginnen mit einem Leerzeichen). Es werden keine
+ * UTF-8-Zeichen zerschnitten.
+ */
+export function foldIcsLine(line: string): string {
+  const encoder = new TextEncoder();
+  const parts: string[] = [];
+  let current = '';
+  let currentBytes = 0;
+  let limit = 75;
+
+  for (const character of line) {
+    const bytes = encoder.encode(character).length;
+    if (current !== '' && currentBytes + bytes > limit) {
+      parts.push(current);
+      current = character;
+      currentBytes = bytes;
+      limit = 74; // Fortsetzungszeile: 1 Oktett für das führende Leerzeichen
+    } else {
+      current += character;
+      currentBytes += bytes;
+    }
+  }
+  parts.push(current);
+  return parts.join('\r\n ');
+}
+
+export function buildVacationIcs({
+  year,
+  stateName,
+  schoolStateNames = [],
+  vacationDates,
+  generatedAt = new Date(),
+}: VacationIcsOptions): string {
+  const dates = [...new Set(vacationDates)].sort();
+  const dtstamp = toIcsUtcTimestamp(generatedAt);
+  const description =
+    schoolStateNames.length > 0
+      ? `Jahresurlaub ${year} – Feiertage: ${stateName}; Schulferien: ${schoolStateNames.join(', ')}`
+      : `Jahresurlaub ${year} – ${stateName}`;
+
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Jahresurlaub Planer//DE',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeIcsText(`Urlaub ${year} – ${stateName}`)}`,
+    `X-WR-CALDESC:${escapeIcsText('Urlaubstage aus dem Jahresurlaub-Planer')}`,
+  ];
+
+  for (const iso of dates) {
+    const endIso = addDays(iso, 1);
+    const uid = `urlaub-${year}-${toIcsDate(iso)}@jahresurlaub-planer.local`;
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${dtstamp}`,
+      `DTSTART;VALUE=DATE:${toIcsDate(iso)}`,
+      `DTEND;VALUE=DATE:${toIcsDate(endIso)}`,
+      'SUMMARY:Urlaub',
+      `DESCRIPTION:${escapeIcsText(description)}`,
+      'TRANSP:OPAQUE',
+      'END:VEVENT',
+    );
+  }
+
+  lines.push('END:VCALENDAR');
+
+  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
+}
