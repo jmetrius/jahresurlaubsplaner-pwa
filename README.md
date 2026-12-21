@@ -1,5 +1,12 @@
 # Jahresurlaub-Planer
 
+[![GitHub Pages](https://github.com/jmetrius/jahresurlaubsplaner-pwa/actions/workflows/pages.yml/badge.svg)](https://github.com/jmetrius/jahresurlaubsplaner-pwa/actions/workflows/pages.yml)
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
+
+**Web-App:** <https://jmetrius.github.io/jahresurlaubsplaner-pwa/>
+
+![Screenshot des Jahresurlaub-Planers](docs/screenshot.jpg)
+
 Ein einfacher Jahresurlaubsplaner für den Browser. Der Kalender zeigt gesetzliche
 Feiertage des Hauptbundeslands und Schulferien für bis zu vier frei wählbare Bundesländer.
 Urlaubstage werden per Klick markiert, der Resturlaub wird sofort berechnet. Die Planung
@@ -10,6 +17,17 @@ lokal zwischengespeichert. Es gibt **keinen fest eingebauten Offline-Datensatz**
 
 Die App ist eine installierbare **PWA** und kann über **Termux** direkt auf einem
 Android-Smartphone ausgeführt werden – ohne APK, Android-SDK oder Node.js auf dem Handy.
+
+## Direkt im Browser nutzen
+
+Die PWA ist über GitHub Pages erreichbar: <https://jmetrius.github.io/jahresurlaubsplaner-pwa/>.
+Dort kannst du die Planung direkt im Browser nutzen oder die App installieren
+(z. B. in Chrome über das Menü **„App installieren“**).
+
+> **Hinweis:** Die Pages-Version und die Termux-Version unter `http://localhost:8080/`
+> sind getrennte Apps mit getrenntem Browser-Speicher. Eine Planung wird nicht zwischen
+> ihnen synchronisiert. Bei GitHub Pages kommen die App-Dateien vom Server und der
+> Service Worker sorgt nach dem ersten Laden für den Offline-Start.
 
 ## Starten am PC
 
@@ -174,6 +192,11 @@ vollständig laden, dann offline schalten und neu laden.
 ## Projektaufbau
 
 ```text
+├── .github/workflows/
+│   └── pages.yml              # Tests, Build und Deployment auf GitHub Pages
+├── docs/
+│   └── screenshot.jpg
+├── LICENSE
 ├── index.html
 ├── public/
 │   ├── favicon.svg
@@ -206,3 +229,7 @@ vollständig laden, dann offline schalten und neu laden.
 - CSV-Export oder JSON-Backup
 - Gemeindegenauer Feiertagskalender
 - Cloud-Speicherung oder Mehrbenutzerbetrieb
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).

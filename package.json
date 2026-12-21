@@ -2,7 +2,27 @@
   "name": "jahresurlaub-planer",
   "private": true,
   "version": "1.0.0",
-  "description": "Lokaler Jahresurlaubs-Planer mit Feiertagen und Schulferien für Deutschland",
+  "description": "Jahresurlaubs-Planer mit Feiertagen und Schulferien für Deutschland – als installierbare PWA.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jmetrius/jahresurlaubsplaner-pwa.git"
+  },
+  "homepage": "https://jmetrius.github.io/jahresurlaubsplaner-pwa/",
+  "bugs": {
+    "url": "https://github.com/jmetrius/jahresurlaubsplaner-pwa/issues"
+  },
+  "keywords": [
+    "jahresurlaub",
+    "urlaubsplaner",
+    "feiertage",
+    "schulferien",
+    "pwa",
+    "react",
+    "vite",
+    "typescript",
+    "termux"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -24,5 +44,8 @@
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
