@@ -11,6 +11,16 @@ Jahresurlaubsplaner als installierbare PWA: Urlaubstage per Klick planen, gesetz
 Feiertage und Schulferien deutscher Bundesländer im Blick behalten, Planung als ICS oder PDF
 exportieren. Alles läuft lokal im Browser, ohne Konto und ohne Backend.
 
+## Als App installieren
+
+Die Web-App lässt sich im Browser installieren und startet danach im eigenen Fenster:
+
+- **Chrome/Edge am PC:** Seite öffnen, in der Adressleiste auf das Installationssymbol klicken (oder Menü → „App installieren“ → „Installieren“).
+- **Android (Chrome):** Seite öffnen, Menü (⋮) → „App installieren“ → „Installieren“. Bei der Termux-Version heißt der Eintrag „Zum Startbildschirm hinzufügen“.
+- **iPhone/iPad (Safari):** Teilen-Symbol → „Zum Home-Bildschirm“ → „Hinzufügen“.
+
+Nach dem ersten Laden funktioniert die App auch offline; die Feiertagsdaten werden bei jedem Start aktualisiert, sofern Internet verfügbar ist.
+
 ## Funktionen
 
 - Jahreskalender für Vorjahr, aktuelles Jahr und die nächsten zwei Jahre
