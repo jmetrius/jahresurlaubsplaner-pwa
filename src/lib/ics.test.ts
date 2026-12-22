@@ -2,9 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { buildVacationIcs, escapeIcsText, foldIcsLine, groupVacationBlocks } from './ics';
 
 const generatedAt = new Date(Date.UTC(2026, 11, 20, 13, 45, 30));
+const CALENDAR_ID = '123e4567-e89b-42d3-a456-426614174000';
+const OTHER_CALENDAR_ID = '123e4567-e89b-42d3-a456-426614174001';
 
 function countEvents(ics: string): number {
   return (ics.match(/BEGIN:VEVENT/g) ?? []).length;
+}
+
+function getUids(ics: string): string[] {
+  return ics
+    .replaceAll('\r\n ', '')
+    .split('\r\n')
+    .filter((line) => line.startsWith('UID:'));
 }
 
 describe('ICS-Export', () => {
@@ -62,6 +71,7 @@ describe('ICS-Export', () => {
   it('erzeugt pro zusammenhängendem Urlaubsblock einen mehrtägigen Ganztags-Termin', () => {
     const ics = buildVacationIcs({
       year: 2026,
+      calendarId: CALENDAR_ID,
       stateName: 'Baden-Württemberg, Süd',
       vacationDates: [
         '2026-05-08',
@@ -84,14 +94,14 @@ describe('ICS-Export', () => {
 
     // Block 1: Mo 04.05. – Mi 06.05. → DTEND ist der exklusive Folgetag (Do 07.05.).
     expect(ics).toContain(
-      'UID:urlaub-2026-20260504@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260504\r\nDTEND;VALUE=DATE:20260507\r\nSUMMARY:Urlaub\r\n',
+      'UID:123e4567-e89b-42d3-a456-426614174000-20260504@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260504\r\nDTEND;VALUE=DATE:20260507\r\nSUMMARY:Urlaub\r\n',
     );
     // Freitag und Montag bleiben getrennte eintägige Termine.
     expect(ics).toContain(
-      'UID:urlaub-2026-20260508@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260508\r\nDTEND;VALUE=DATE:20260509\r\n',
+      'UID:123e4567-e89b-42d3-a456-426614174000-20260508@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260508\r\nDTEND;VALUE=DATE:20260509\r\n',
     );
     expect(ics).toContain(
-      'UID:urlaub-2026-20260511@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260511\r\nDTEND;VALUE=DATE:20260512\r\n',
+      'UID:123e4567-e89b-42d3-a456-426614174000-20260511@jahresurlaub-planer.local\r\nDTSTAMP:20261220T134530Z\r\nDTSTART;VALUE=DATE:20260511\r\nDTEND;VALUE=DATE:20260512\r\n',
     );
 
     // Reihenfolge nach Startdatum; keine Einzeltermine für die Folgetage des Blocks.
@@ -113,6 +123,7 @@ describe('ICS-Export', () => {
   it('berechnet Blockenden über Monats-, Jahres- und Schaltjahresgrenzen', () => {
     const leap = buildVacationIcs({
       year: 2028,
+      calendarId: CALENDAR_ID,
       stateName: 'Bayern',
       vacationDates: ['2028-02-28', '2028-02-29', '2028-03-01'],
       generatedAt,
@@ -122,6 +133,7 @@ describe('ICS-Export', () => {
 
     const newYear = buildVacationIcs({
       year: 2026,
+      calendarId: CALENDAR_ID,
       stateName: 'Bayern',
       vacationDates: ['2026-12-30', '2026-12-31'],
       generatedAt,
@@ -131,6 +143,7 @@ describe('ICS-Export', () => {
 
     const crossYear = buildVacationIcs({
       year: 2026,
+      calendarId: CALENDAR_ID,
       stateName: 'Bayern',
       vacationDates: ['2026-12-31', '2027-01-01'],
       generatedAt,
@@ -142,6 +155,7 @@ describe('ICS-Export', () => {
   it('nennt Hauptbundesland und Ferien-Bundesländer in der Terminbeschreibung', () => {
     const ics = buildVacationIcs({
       year: 2026,
+      calendarId: CALENDAR_ID,
       stateName: 'Nordrhein-Westfalen',
       schoolStateNames: ['Nordrhein-Westfalen', 'Bayern'],
       vacationDates: ['2026-05-04', '2026-05-05'],
@@ -157,8 +171,39 @@ describe('ICS-Export', () => {
     expect(ics.split('\r\n').every((line) => encoder.encode(line).length <= 75)).toBe(true);
   });
 
+  it('erzeugt stabile, installationsspezifische und termineindeutige UIDs', () => {
+    const base = {
+      year: 2026,
+      stateName: 'Berlin',
+      vacationDates: ['2026-05-04', '2026-05-05', '2026-05-08'],
+      generatedAt,
+    };
+    const first = buildVacationIcs({ ...base, calendarId: CALENDAR_ID });
+    const repeated = buildVacationIcs({ ...base, calendarId: CALENDAR_ID });
+    const otherInstallation = buildVacationIcs({ ...base, calendarId: OTHER_CALENDAR_ID });
+
+    expect(getUids(first)).toEqual(getUids(repeated));
+    expect(new Set(getUids(first)).size).toBe(2);
+    expect(getUids(otherInstallation)).not.toEqual(getUids(first));
+    expect(getUids(first)[0]).toBe(
+      `UID:${CALENDAR_ID}-20260504@jahresurlaub-planer.local`,
+    );
+
+    const encoder = new TextEncoder();
+    expect(first.split('\r\n').every((line) => encoder.encode(line).length <= 75)).toBe(true);
+    expect(() =>
+      buildVacationIcs({ ...base, calendarId: 'ungueltig\r\nX-Injected: true' }),
+    ).toThrow(/Kalender-ID/);
+  });
+
   it('erzeugt auch ohne Urlaubstage einen gültigen leeren Kalender', () => {
-    const ics = buildVacationIcs({ year: 2026, stateName: 'Berlin', vacationDates: [], generatedAt });
+    const ics = buildVacationIcs({
+      year: 2026,
+      calendarId: CALENDAR_ID,
+      stateName: 'Berlin',
+      vacationDates: [],
+      generatedAt,
+    });
     expect(ics).toContain('BEGIN:VCALENDAR\r\n');
     expect(ics).toContain('END:VCALENDAR\r\n');
     expect(ics).not.toContain('BEGIN:VEVENT');

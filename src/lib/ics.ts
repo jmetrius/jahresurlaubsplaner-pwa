@@ -1,7 +1,10 @@
+import { isCalendarId } from './calendarId';
 import { addDays } from './dates';
 
 export interface VacationIcsOptions {
   year: number;
+  /** Stabile, zufällige ID der Browser-Installation für eindeutige UIDs. */
+  calendarId: string;
   /** Hauptbundesland (Feiertage). */
   stateName: string;
   /** Ferien-Bundesländer; werden in der Terminbeschreibung genannt. */
@@ -90,11 +93,16 @@ export function foldIcsLine(line: string): string {
 
 export function buildVacationIcs({
   year,
+  calendarId,
   stateName,
   schoolStateNames = [],
   vacationDates,
   generatedAt = new Date(),
 }: VacationIcsOptions): string {
+  if (!isCalendarId(calendarId)) {
+    throw new Error('Ungültige Kalender-ID für ICS-UIDs');
+  }
+  const normalizedCalendarId = calendarId.toLowerCase();
   const blocks = groupVacationBlocks(vacationDates);
   const dtstamp = toIcsUtcTimestamp(generatedAt);
   const description =
@@ -114,7 +122,9 @@ export function buildVacationIcs({
 
   for (const block of blocks) {
     const endExclusive = addDays(block.end, 1);
-    const uid = `urlaub-${year}-${toIcsDate(block.start)}@jahresurlaub-planer.local`;
+    // Die Installations-ID verhindert Kollisionen, das Startdatum unterscheidet die Blöcke.
+    // Bei unverändertem Block bleibt die UID über wiederholte Exporte hinweg stabil.
+    const uid = `${normalizedCalendarId}-${toIcsDate(block.start)}@jahresurlaub-planer.local`;
     lines.push(
       'BEGIN:VEVENT',
       `UID:${uid}`,

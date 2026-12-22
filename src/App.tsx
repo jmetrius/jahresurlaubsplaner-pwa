@@ -9,6 +9,7 @@ import { PrintView } from './components/PrintView';
 import { SettingsBar } from './components/SettingsBar';
 import { Summary } from './components/Summary';
 import { useHolidayData } from './hooks/useHolidayData';
+import { getOrCreateCalendarId } from './lib/calendarId';
 import {
   MAX_SCHOOL_STATES,
   getPlanningYears,
@@ -29,6 +30,7 @@ const EMPTY_DAYS: string[] = [];
 
 export default function App() {
   const [storage] = useState<Storage | null>(() => getBrowserStorage());
+  const [calendarId] = useState(() => getOrCreateCalendarId(storage));
   const [currentYear] = useState(() => new Date().getFullYear());
   // Immer Vorjahr, aktuelles Jahr und die nächsten zwei Jahre.
   const [planningYears] = useState(() => getPlanningYears(currentYear));
@@ -211,6 +213,7 @@ export default function App() {
     const blocks = groupVacationBlocks(selectedWorkingDays);
     const ics = buildVacationIcs({
       year,
+      calendarId,
       stateName: primaryIndex.stateName,
       schoolStateNames: schoolRegions.map((region) => region.name),
       vacationDates: selectedWorkingDays,

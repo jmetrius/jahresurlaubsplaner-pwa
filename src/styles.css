@@ -4,7 +4,7 @@
   --surface-soft: #faf7f1;
   --ink: #1c2a33;
   --ink-soft: #4f5d66;
-  --muted: #77838a;
+  --muted: #5f6b73;
   --line: #e4dfd4;
   --line-strong: #d3cbbd;
   --blue-900: #123a5c;
@@ -1041,7 +1041,7 @@ select:focus-visible {
 
 .weekday-row span {
   padding: 3px 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.67rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1050,7 +1050,7 @@ select:focus-visible {
 }
 
 .weekday-row .is-weekend {
-  color: #a3a9ad;
+  color: var(--muted);
 }
 
 .days-grid {
@@ -1193,12 +1193,12 @@ button.day--selected:hover {
 }
 
 .day--weekend:not(.day--holiday):not(.day--school):not(.day--selected) {
-  color: #9aa0a4;
+  color: var(--muted);
   background: rgba(240, 237, 231, 0.55);
 }
 
 .day--weekend.day--school:not(.day--selected) {
-  color: #8d8374;
+  color: var(--muted);
   background-color: #f8f4ec;
   border-color: #ebe2d1;
 }

@@ -110,7 +110,7 @@
   }
 
   .p-summary__item span {
-    color: #64727b;
+    color: #5f6b73;
     font-size: 6.5pt;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -165,7 +165,7 @@
   }
 
   .p-weekdays span {
-    color: #7d878d;
+    color: #5f6b73;
     font-size: 5.6pt;
     font-weight: 700;
     line-height: 1.2;
@@ -231,7 +231,7 @@
   }
 
   .p-day--weekend {
-    color: #98a0a5;
+    color: #5f6b73;
   }
 
   .p-day--school {
@@ -377,7 +377,7 @@
   }
 
   .p-details__block h2 span {
-    color: #6c7880;
+    color: #5f6b73;
     font-size: 8.5pt;
     font-weight: 600;
   }
@@ -409,7 +409,7 @@
 
   .p-empty {
     margin: 0;
-    color: #6c7880;
+    color: #5f6b73;
     font-size: 8.2pt;
     font-style: italic;
   }
